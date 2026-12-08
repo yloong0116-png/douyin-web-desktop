@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  if (window.top !== window.self) return;
   if (window.__DY_NAV__) return;
   window.__DY_NAV__ = 'v3';
 

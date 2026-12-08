@@ -99,7 +99,7 @@ function runAtOf(file) {
     try { code = fs.readFileSync(p, 'utf8'); } catch (e) { return ''; }
     return '(function(){try{\n' + code + '\n; }catch(e){console.error("[inject early] ' + path.basename(p) + '",e)}})();';
   }).join('\n');
-  await ctx.addInitScript({ content: '(function(){try{\n' + earlyCode + '\n}catch(e){console.error("[inject] early block error",e)}})();' });
+  await ctx.addInitScript({ content: '(function(){if(window.top!==window.self)return;try{\n' + earlyCode + '\n}catch(e){console.error("[inject] early block error",e)}})();' });
 
   if (late.length) {
     const body = late.map(p => {
@@ -108,7 +108,7 @@ function runAtOf(file) {
       return '(function(){try{\n' + code + '\n; }catch(e){console.error("[inject late] ' + path.basename(p) + '",e)}})();';
     }).join('\n');
     await ctx.addInitScript({
-      content: '(function(){function __run(){try{\n' + body +
+      content: '(function(){if(window.top!==window.self)return;function __run(){try{\n' + body +
         '\n}catch(e){console.error("[inject] late error",e)}}' +
         'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",__run,{once:true})}else{__run()}})();'
     });
@@ -389,6 +389,7 @@ function runAtOf(file) {
   ctx.on('page', async (np) => {
     if (np === main) return;
     watch(np);
+    np.on('close', clean);
     try { await np.waitForLoadState('domcontentloaded', { timeout: 15000 }); } catch (e) {}
     clean();
     if (stack.indexOf(np) === -1) stack.push(np);

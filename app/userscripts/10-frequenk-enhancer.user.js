@@ -17,6 +17,7 @@
 // ==/UserScript==
 
 (() => {
+  if (window.top !== window.self) return;
   // src/core/DirectoryDataStore.js
   var DirectoryDataStore = class {
     constructor({ dbName, folder, filename, features, readBrowser, decode, hasData, onLoad, controlTheme, preferDirectory }) {

@@ -1,6 +1,7 @@
 /* 保存当前作品 v3.1：内容选择面板 + 默认选项设置（齿轮）+ 六项资源 */
 (function () {
   'use strict';
+  if (window.top !== window.self) return;
   var VERSION = '3.3';
   var btn = null, panel = null, settings = null, snap = null;
 
@@ -399,13 +400,20 @@
     return panel;
   }
 
-  function openPanel() {
+  var retryTimer = null;
+  function openPanel(retrying) {
     var r = resolveCurrent();
     var log = '[DouyinSave] resolve page=' + r.page + ' videos=' + r.videos + ' ids=' + JSON.stringify(r.ids) + ' conflict=' + r.conflict + (r.note ? ' note=' + r.note : '') + ' scope=' + (r.scope ? 'dialog' : (r.bestEl ? 'player' : 'none')) + ' play=' + r.play + ' skipped=' + r.skipped;
     if (!r.chosen) {
       console.log(log + ' -> refused (cannot determine current aweme)');
-      toast('无法确定当前作品（本页未检测到作品标识）');
-      flash('\u2715');
+      if (!retrying) {
+        toast('视频切换中，请稍候…');
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(function () { openPanel(true); }, 400);
+      } else {
+        toast('暂时无法识别，请稍后再试');
+        flash('\u2715');
+      }
       return;
     }
     snap = Object.freeze({

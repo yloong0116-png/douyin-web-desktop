@@ -21,6 +21,7 @@
 
 (() => {
   "use strict";
+  if (window.top !== window.self) return;
 
   GM_registerMenuCommand("📣问题反馈", () => {
     const r = confirm("确定要创建问题反馈吗？");
@@ -62,7 +63,7 @@
 
   watchUrlChange((newUrl) => {
     updateStyle();
-    switchMaxResolution();
+    switchMaxResolution(true);
   });
 
   function updateStyle() {
@@ -113,12 +114,16 @@
     if (document.head) {
       document.head.appendChild(style);
     } else {
+      let headTries = 0;
       let timer = setInterval(function () {
+        headTries++;
         if (document.head) {
           document.head.appendChild(style);
           clearInterval(timer);
+        } else if (headTries >= 100) {
+          clearInterval(timer);
         }
-      });
+      }, 50);
     }
   }
 
@@ -129,18 +134,22 @@
   });
 
   // 设置高分辨率
-  const switchMaxResolution = () => {
-    let setTimeoutFlg = null;
+  let setTimeoutFlg = null;
+  let resolutionRetryCount = 0;
+  const switchMaxResolution = (resetRetries = false) => {
+    if (resetRetries) resolutionRetryCount = 0;
     if (setTimeoutFlg) {
       clearTimeout(setTimeoutFlg);
+      setTimeoutFlg = null;
     }
     // 循环设置
     const loopSetIt = function () {
-      // 找不到分辨率就先循环查询,过滤掉直播页面
-      if (window.location.href.indexOf("live") === -1) {
+      // 找不到分辨率就先循环查询,过滤掉直播页面，限制最大重试次数避免死循环
+      if (window.location.href.indexOf("live") === -1 && resolutionRetryCount < 10) {
+        resolutionRetryCount++;
         setTimeoutFlg = setTimeout(() => {
-          switchMaxResolution();
-          clearTimeout(setTimeoutFlg);
+          setTimeoutFlg = null;
+          if (!document.hidden) switchMaxResolution(false);
         }, 2000);
       }
     };

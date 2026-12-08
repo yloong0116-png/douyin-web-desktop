@@ -3,3 +3,5 @@ profile/
 launcher.log
 download-preferences.json
 releases/*.zip
+src-launcher/target/
+dist/

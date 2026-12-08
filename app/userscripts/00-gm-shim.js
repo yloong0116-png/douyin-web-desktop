@@ -1,6 +1,7 @@
 /* GM_* 兼容层：让 Tampermonkey 用户脚本能直接在启动器里注入运行（无需安装扩展） */
 (function () {
   'use strict';
+  if (window.top !== window.self) return;
   if (window.__GM_SHIM__) return;
   window.__GM_SHIM__ = '1.1';
 
@@ -31,6 +32,29 @@
   function GM_xmlhttpRequest(o) {
     var aborted = false;
     var ctl = { abort: function () { aborted = true; } };
+    if (typeof window.__dyHttp === 'function') {
+      var rt = o.responseType === 'blob' || o.responseType === 'arraybuffer' ? o.responseType : 'text';
+      window.__dyHttp({
+        method: o.method || 'GET',
+        url: o.url,
+        headers: o.headers || {},
+        body: o.data ? String(o.data) : '',
+        responseType: rt,
+        timeout: o.timeout || 60000
+      }).then(function (res) {
+        if (aborted) return;
+        if (rt === 'blob' || rt === 'arraybuffer') {
+          var bin = atob(res.base64 || '');
+          var u8 = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          var out = rt === 'blob' ? new Blob([u8]) : u8.buffer;
+          if (o.onload) o.onload({ status: res.status || 200, statusText: res.statusText || '', response: out, responseText: '', finalUrl: res.finalUrl || o.url });
+        } else {
+          if (o.onload) o.onload({ status: res.status || 200, statusText: res.statusText || '', responseText: res.responseText || '', response: res.responseText || '', finalUrl: res.finalUrl || o.url });
+        }
+      }).catch(function (e) { if (!aborted && o.onerror) o.onerror(e); });
+      return ctl;
+    }
     var opts = { method: o.method || 'GET', headers: o.headers || {} };
     if (o.data) opts.body = o.data;
     if (o.responseType === 'blob') {

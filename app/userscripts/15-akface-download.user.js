@@ -22,6 +22,7 @@
 
 (function () {
   "use strict";
+  if (window.top !== window.self) return;
 
   // ==========================================
   // 0. 多语言配置 (Localization)
@@ -263,6 +264,7 @@
   class Sniffer {
     constructor() {
       this.seenUrls = new Set();
+      this._lastPerfIndex = 0;
       this.rules = {
         m3u8: /\.m3u8($|\?)|application\/.*mpegurl/i,
         mp4: /\.mp4($|\?)|video\/mp4/i,
@@ -310,10 +312,8 @@
         const url = args[0] instanceof Request ? args[0].url : args[0];
         const response = await originalFetch.apply(unsafeWindow, args);
         try {
-          const clone = response.clone();
-          clone.headers.forEach((val, key) => {
-            if (key.toLowerCase() === "content-type") this.detect(url, val);
-          });
+          const ct = response.headers && response.headers.get("content-type");
+          if (ct) this.detect(url, ct);
         } catch (e) {}
         return response;
       };
@@ -344,9 +344,16 @@
 
     scanPerformance() {
       if (!window.performance) return;
-      performance
-        .getEntriesByType("resource")
-        .forEach((entry) => this.detect(entry.name));
+      const entries = performance.getEntriesByType("resource");
+      if (entries.length < this._lastPerfIndex) this._lastPerfIndex = 0;
+      for (let i = this._lastPerfIndex; i < entries.length; i++) {
+        this.detect(entries[i].name);
+      }
+      this._lastPerfIndex = entries.length;
+      if (entries.length > 300 && typeof performance.clearResourceTimings === "function") {
+        performance.clearResourceTimings();
+        this._lastPerfIndex = 0;
+      }
     }
   }
 
@@ -798,6 +805,9 @@
       if (this.list.firstChild)
         this.list.insertBefore(item, this.list.firstChild);
       else this.list.appendChild(item);
+      while (this.list.children.length > 50) {
+        this.list.lastElementChild.remove();
+      }
     }
   }
   MySniffer = new Sniffer();

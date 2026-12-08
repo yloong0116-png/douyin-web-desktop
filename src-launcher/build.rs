@@ -1,0 +1,12 @@
+fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        let mut res = winresource::WindowsResource::new();
+        let ico = std::path::Path::new("../app/assets/douyin.ico");
+        if ico.exists() {
+            res.set_icon(ico.to_str().unwrap());
+        }
+        res.set("ProductName", "Douyin Web Desktop");
+        res.set("FileDescription", "Douyin Web Desktop Launcher");
+        res.compile().expect("Failed to compile Windows resources");
+    }
+}
